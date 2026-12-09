@@ -1,7 +1,7 @@
 import { readTable, coefficient } from "./csv.js";
 
 const byId = id => document.getElementById(id);
-const put = (id, text) => { byId(id).textContent = text; };
+const put = (id, text) => { if (byId(id)) byId(id).textContent = text; };
 const litres = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const precise = new Intl.NumberFormat("ko-KR", { maximumSignificantDigits: 15 });
 const displayedProduct = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 12 });
@@ -13,6 +13,7 @@ const components = [
 ];
 const foodColumns = ["품목명", "생산지역", ...components.map(c => c.column), "원문단위", "발표연도", "산정범위", "자료명", "표쪽", "출처URL"];
 const productColumns = ["회사", "모델명", "인증연도", "기준단위", "인증값", "지표단위", "자료명", "출처URL", "수치표URL"];
+const scenarioColumns = ["scenario", "direct_m3_day", "power_kwh_day", "water_l_kwh"];
 let foods = [];
 let products = [];
 
@@ -126,6 +127,121 @@ function showProduct() {
   inputError("quantity", "quantity-error", message);
 }
 
+function renderScenarios(rawRows) {
+  const tableBody = byId("scenario-table-body");
+  const chartContainer = byId("scenario-chart");
+  if (!tableBody || !chartContainer) return;
+
+  const computed = rawRows.map((row, idx) => {
+    const name = (row["scenario"] ?? "").trim();
+    if (!name) {
+      throw new Error((idx + 1) + "번째 행의 scenario 값이 비어 있습니다.");
+    }
+    const D = coefficient(row["direct_m3_day"], name + "의 직접 소비(direct_m3_day)");
+    const E = coefficient(row["power_kwh_day"], name + "의 구매 전력(power_kwh_day)");
+    const c = coefficient(row["water_l_kwh"], name + "의 물 소비계수(water_l_kwh)");
+
+    if (D === null || E === null || c === null) {
+      throw new Error(name + " 행에 빈칸이 있습니다. 0 이상의 숫자를 입력해 주세요.");
+    }
+
+    const I = (E * c) / 1000;
+    const T = D + I;
+    if (!Number.isFinite(I) || !Number.isFinite(T)) {
+      throw new Error(name + " 행의 계산 결과가 유효한 범위를 벗어났습니다.");
+    }
+    return { name, D, I, T };
+  });
+
+  put("scenario-error", "");
+
+  tableBody.replaceChildren(...computed.map(item => {
+    const tr = document.createElement("tr");
+    const values = [
+      { text: item.name, align: "left" },
+      { text: precise.format(item.D), align: "right" },
+      { text: precise.format(item.I), align: "right" },
+      { text: precise.format(item.T), align: "right" },
+    ];
+    values.forEach(({ text, align }) => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      td.style.textAlign = align;
+      td.style.padding = "8px";
+      td.style.borderBottom = "1px solid #e2e8f0";
+      tr.appendChild(td);
+    });
+    return tr;
+  }));
+
+  const maxT = Math.max(...computed.map(item => item.T), 0);
+  const maxBarPx = 150;
+
+  chartContainer.replaceChildren(...computed.map(item => {
+    const col = document.createElement("div");
+    col.style.display = "flex";
+    col.style.flexDirection = "column";
+    col.style.alignItems = "center";
+    col.style.minWidth = "110px";
+
+    const totalLabel = document.createElement("div");
+    totalLabel.textContent = "T: " + precise.format(item.T) + " m³/일";
+    totalLabel.style.fontWeight = "600";
+    totalLabel.style.fontSize = "0.9rem";
+    totalLabel.style.marginBottom = "6px";
+
+    const stack = document.createElement("div");
+    stack.style.width = "54px";
+    stack.style.height = maxBarPx + "px";
+    stack.style.display = "flex";
+    stack.style.flexDirection = "column-reverse";
+    stack.style.background = "#f8fafc";
+    stack.style.border = "1px solid #cbd5e1";
+    stack.style.borderRadius = "4px";
+    stack.style.overflow = "hidden";
+
+    const dPx = maxT > 0 ? (item.D / maxT) * maxBarPx : 0;
+    const iPx = maxT > 0 ? (item.I / maxT) * maxBarPx : 0;
+
+    const directSeg = document.createElement("div");
+    directSeg.style.height = dPx + "px";
+    directSeg.style.background = "#1d4ed8";
+    directSeg.title = "직접 소비 D: " + precise.format(item.D) + " m³/일";
+
+    const indirectSeg = document.createElement("div");
+    indirectSeg.style.height = iPx + "px";
+    indirectSeg.style.background = "#0f766e";
+    indirectSeg.title = "간접 소비 I: " + precise.format(item.I) + " m³/일";
+
+    const nameLabel = document.createElement("div");
+    nameLabel.textContent = item.name;
+    nameLabel.style.marginTop = "8px";
+    nameLabel.style.fontWeight = "600";
+
+    const detailLabel = document.createElement("div");
+    detailLabel.textContent = "D " + precise.format(item.D) + " + I " + precise.format(item.I);
+    detailLabel.style.fontSize = "0.82rem";
+    detailLabel.style.color = "#475569";
+
+    stack.append(directSeg, indirectSeg);
+    col.append(totalLabel, stack, nameLabel, detailLabel);
+    return col;
+  }));
+}
+
+async function loadScenarios() {
+  try {
+    const rawRows = await readTable("./data/scenarios.csv", scenarioColumns);
+    renderScenarios(rawRows);
+  } catch (error) {
+    const tableBody = byId("scenario-table-body");
+    const chartContainer = byId("scenario-chart");
+    if (tableBody) tableBody.replaceChildren();
+    if (chartContainer) chartContainer.replaceChildren();
+    put("scenario-error", "시나리오 CSV를 읽지 못했습니다. " + error.message);
+  }
+}
+
 async function loadFoods() {
   try {
     const raw = await readTable("./data/foods.csv", foodColumns);
@@ -209,3 +325,4 @@ byId("product-select").addEventListener("change", showProduct);
 byId("quantity").addEventListener("input", showProduct);
 loadFoods();
 loadProducts();
+loadScenarios();
