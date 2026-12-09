@@ -1,1 +1,4 @@
-
+scenario,direct_m3_day,power_kwh_day,water_l_kwh
+baseline,40,30000,2.0
+process,36,30000,2.0
+electricity,40,30000,1.8
