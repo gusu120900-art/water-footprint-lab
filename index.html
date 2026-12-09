@@ -115,7 +115,29 @@
         </form>
         <details class="disclosure"><summary>공시 소비량 확인</summary><p><strong id="reported-consumption">16,566</strong>천 m³/년 · 수자원 공시의 ‘국내’ 행, ‘2025’ 열</p></details>
       </section>
+      <section class="card" aria-labelledby="scenario-title">
+        <h2 id="scenario-title">반도체 물발자국 시나리오 계산기</h2>
+        <p class="subtext">단위: m³/일 · 간접 소비 I = (E × c) / 1,000, 합계 T = D + I</p>
+        <p id="scenario-error" class="field-error" role="alert" aria-live="polite"></p>
+        <table id="scenario-table" style="width:100%; border-collapse:collapse; margin-top:12px;">
+          <thead>
+            <tr>
+              <th style="text-align:left; padding:8px; border-bottom:1px solid #cbd5e1;">시나리오</th>
+              <th style="text-align:right; padding:8px; border-bottom:1px solid #cbd5e1;">직접 소비 D (m³/일)</th>
+              <th style="text-align:right; padding:8px; border-bottom:1px solid #cbd5e1;">간접 소비 I (m³/일)</th>
+              <th style="text-align:right; padding:8px; border-bottom:1px solid #cbd5e1;">합계 T (m³/일)</th>
+            </tr>
+          </thead>
+          <tbody id="scenario-table-body"></tbody>
+        </table>
+        <div id="scenario-legend" style="display:flex; gap:16px; margin-top:18px; font-size:0.9rem;">
+          <span><strong style="color:#1d4ed8;">■</strong> 직접 소비 D (m³/일)</span>
+          <span><strong style="color:#0f766e;">■</strong> 간접 소비 I (m³/일)</span>
+        </div>
+        <div id="scenario-chart" aria-label="시나리오별 직접 소비와 간접 소비 누적 막대그래프" style="display:flex; gap:32px; align-items:flex-end; min-height:220px; padding-top:16px; margin-top:8px; border-top:1px solid #e2e8f0;"></div>
+      </section>
     </section>
   </main>
 </body>
 </html>
+
